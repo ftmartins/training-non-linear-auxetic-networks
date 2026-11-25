@@ -68,7 +68,7 @@ from training.src.targeted_task_generator import (
 
 # Import shared utilities
 from training.src.task_generator import generate_realization_stiffnesses, compute_target_extensions
-from training.src.good_realizations import get_realization_seed
+from training.src.good_realizations import get_realization_seed, shared_k0_seed, check_shared_k0_root
 from base.network_utils import create_auxetic_network
 from base.stored_network import load_stored_network, network_fingerprint
 from training.src.checkpoint_manager import (
@@ -112,7 +112,7 @@ TRAINING_FUNCTIONS_AVAILABLE = True
 def run_single_training(task_id, realization_seed=0, verbose=False, use_checkpoint=True,
                         gradient_method='newton', network_type=NETWORK_TYPE, overwrite=False,
                         lr_override=None, steps_override=None, network_file=None,
-                        results_root=None):
+                        results_root=None, shared_k0=False):
     """
     Run a single targeted training job with checkpoint support.
 
@@ -135,6 +135,9 @@ def run_single_training(task_id, realization_seed=0, verbose=False, use_checkpoi
             of regenerating the packing; None (default) regenerates it.
         results_root: Replaces TARGETED_RESULTS_DIR from config (e.g. a scratch
             tree for a reproduction check); None (default) uses config.
+        shared_k0: Seed initial stiffnesses with shared_k0_seed(realization_seed), the
+            same for every task, instead of the screened per-task table. Requires a
+            results_root whose path contains 'sharedK0'.
 
     Returns:
         success: Boolean indicating success
@@ -163,7 +166,12 @@ def run_single_training(task_id, realization_seed=0, verbose=False, use_checkpoi
     # this run's screened seed and whatever seed actually produced a resumed
     # checkpoint is caught the same way as any other critical key, instead of
     # silently resuming a trajectory screening never selected.
-    screened_seed = get_realization_seed('auxetic_targeted', task_id, realization_seed)
+    if shared_k0:
+        check_shared_k0_root(results_root)
+        screened_seed = shared_k0_seed(realization_seed)
+        print(f"  Shared K0: realization_seed {screened_seed} (same for every task)")
+    else:
+        screened_seed = get_realization_seed('auxetic_targeted', task_id, realization_seed)
 
     # Guard against silently mixing incompatible hyperparameters into one
     # saved trajectory. Must run BEFORE any NaN/checkpoint/completion check —
@@ -646,6 +654,12 @@ Examples:
              'instead of regenerating the hardware-dependent packing (single mode).'
     )
     parser.add_argument(
+        '--shared-k0', action='store_true',
+        help='Seed initial stiffnesses with shared_k0_seed(realization), the same for every '
+             'task, instead of the screened table (single mode). Requires a --results-dir '
+             'containing "sharedK0".'
+    )
+    parser.add_argument(
         '--results-dir', type=Path, default=None,
         help='Replace TARGETED_RESULTS_DIR from config (single mode), e.g. a scratch '
              'tree for a reproduction check.'
@@ -667,7 +681,8 @@ Examples:
                                       lr_override=args.learning_rate,
                                       steps_override=args.steps,
                                       network_file=args.network_file,
-                                      results_root=args.results_dir)
+                                      results_root=args.results_dir,
+                                      shared_k0=args.shared_k0)
         sys.exit(0 if success else 1)
 
     elif args.mode == 'sequential':

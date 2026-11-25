@@ -48,7 +48,7 @@ from training.src.run_provenance import (
     DEFAULT_CRITICAL_KEYS,
 )
 from training.src import lr_schedule
-from training.src.good_realizations import get_realization_seed
+from training.src.good_realizations import get_realization_seed, shared_k0_seed, check_shared_k0_root
 
 # Code archived alongside each realization's results (see save_code_snapshot)
 # so the exact code that produced it is recoverable without relying on git
@@ -654,6 +654,10 @@ def main():
     parser.add_argument('--learning-rate', type=float, default=LEARNING_RATE,
                         help="Starting learning rate; scaled down by training.src.lr_schedule "
                              "every 1000 steps on plateau/overshoot (default: %(default)s)")
+    parser.add_argument('--shared-k0', action='store_true',
+                        help='Seed initial stiffnesses with shared_k0_seed(realization_id), the same '
+                             'for every task, instead of the screened per-task table. Requires an '
+                             '--output-dir containing "sharedK0".')
     parser.add_argument('--overwrite', action='store_true',
                         help='Allow this run to replace previously recorded solver/learning_rate/'
                              'k_min/k_max/eta in training_meta.json instead of failing on mismatch')
@@ -682,7 +686,12 @@ def main():
     # resumed checkpoint is caught the same way as any other critical key,
     # instead of silently resuming a trajectory screening never selected.
     _seed_kind = 'allosteric_targeted' if targeted else 'allosteric_general'
-    screened_seed = get_realization_seed(_seed_kind, tid, rid, geometry_id=None if targeted else gid)
+    if args.shared_k0:
+        check_shared_k0_root(output_dir)
+        screened_seed = shared_k0_seed(rid)
+        print(f"  Shared K0     : realization_seed {screened_seed} (same for every task)")
+    else:
+        screened_seed = get_realization_seed(_seed_kind, tid, rid, geometry_id=None if targeted else gid)
 
     # Per-job temp dir so parallel LAMMPS jobs don't share files
     work_dir = f"/tmp/allosteric_{'tgt' if targeted else f'g{gid}'}_t{tid}_r{rid}_{os.getpid()}"
