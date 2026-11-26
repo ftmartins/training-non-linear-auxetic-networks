@@ -96,7 +96,7 @@ def _run_auxetic(task_type, task, realization, results_dir, n_thresh_steps,
 
 def _run_allosteric(task, realization, geometry, targeted_ensemble, output_dir,
                     n_thresh_steps, eps_min, k_eigs, n_hessian_traj_steps,
-                    cost_hessian_solver='match'):
+                    cost_hessian_solver='jax_fire'):
     from training.runners.allosteric_trainer import (
         STRAIN_INPUT, STRAIN_INPUT2, NSTEPS_TASK1, NSTEPS_TASK2, TARGETED_ENSEMBLE,
     )
@@ -156,8 +156,10 @@ def _run_allosteric(task, realization, geometry, targeted_ensemble, output_dir,
               f"{DEFAULT_SOLVER!r}), which may not match what actually trained "
               f"this realization.")
 
-    # Cost-Hessian backend. By default (`match`) the cost Hessian is computed
-    # with the SAME physics the run trained with: a LAMMPS-trained realization
+    # Cost-Hessian backend. Default `jax_fire` (JAX-FIRE autodiff): every stored
+    # allosteric sweep was made this way, because the FD-LAMMPS path never finishes
+    # within wall limits (see submit_allosteric_sweep_recompute.sh). With `match`
+    # the cost Hessian is computed with the SAME physics the run trained with: a LAMMPS-trained realization
     # gets the finite-difference LAMMPS cost Hessian (_compute_cost_hessian_lammps),
     # not the JAX-FIRE autodiff one. This matters because near "best loss" the
     # LAMMPS and JAX-FIRE equilibria differ slightly, so the JAX-FIRE loss is not
@@ -220,11 +222,12 @@ def main():
                              "FD-LAMMPS cost Hessian costs one O(n_edges)-actuation gradient "
                              "per Lanczos matvec.")
     parser.add_argument('--cost-hessian-solver', choices=['match', 'jax_fire', 'lammps'],
-                        default='match', help='allosteric only; which physics backend to build '
-                             'the cost Hessian with. "match" (default): FD-LAMMPS when the run '
-                             'trained with LAMMPS (per training_meta.json), JAX-FIRE autodiff '
-                             'otherwise. "jax_fire"/"lammps": force that backend. FD-LAMMPS is '
-                             'much slower but is stationary-consistent with a LAMMPS-trained K*.')
+                        default='jax_fire', help='allosteric only; which physics backend to build '
+                             'the cost Hessian with. "jax_fire" (default): JAX-FIRE autodiff, as '
+                             'every stored allosteric sweep used. "match": FD-LAMMPS when the run '
+                             'trained with LAMMPS (per training_meta.json), JAX-FIRE otherwise. '
+                             '"lammps": force FD-LAMMPS. FD-LAMMPS is stationary-consistent with a '
+                             'LAMMPS-trained K* but does not finish within wall limits on these networks.')
     parser.add_argument('--force-type', type=str, default='quadratic', help='auxetic only')
     parser.add_argument('--network-type', choices=['jammed', 'lattice'], default=None,
                         help="auxetic only; 'jammed' or 'lattice' (default: from config). "

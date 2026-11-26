@@ -55,7 +55,8 @@ EXIT_CODE=$?
 
 if [ ${EXIT_CODE} -eq 0 ]; then
     python -u post_training_sweep.py --task-type allosteric --task ${TASK} --realization ${REAL} \
-        --targeted-ensemble --output-dir ${OUT} --k-eigs 4 --n-hessian-traj-steps 20
+        --targeted-ensemble --output-dir ${OUT} --cost-hessian-solver jax_fire \
+        --k-eigs 4 --n-hessian-traj-steps 20
     SWEEP_EXIT=$?
     python -u verify_and_plot_loss.py --task-type allosteric --task ${TASK} --realization ${REAL} \
         --targeted-ensemble --output-dir ${OUT}
