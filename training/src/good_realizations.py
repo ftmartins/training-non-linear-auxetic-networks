@@ -42,6 +42,28 @@ KINDS = ('auxetic_targeted', 'auxetic_general', 'allosteric_targeted', 'alloster
 # seed value, so a screening run can never collide with a production one.
 SCREEN_SEED_BASE = 1_000_000
 
+# Shared-initial-condition runs (shared K0): every task of a set uses the same
+# unscreened seed list, so realization_id i starts from identical stiffnesses
+# in every task (on the same network). Disjoint from the screening range.
+# These runs live in their own results trees (names contain SHARED_K0_TAG),
+# never in the canonical ones.
+SHARED_K0_SEED_BASE = 7_000_000
+SHARED_K0_TAG = 'sharedK0'
+
+
+def shared_k0_seed(realization_id):
+    """Seed of shared-K0 realization `realization_id`; the same for every task."""
+    if realization_id < 0:
+        raise ValueError(f"realization_id must be >= 0, got {realization_id}")
+    return SHARED_K0_SEED_BASE + realization_id
+
+
+def check_shared_k0_root(root):
+    """Refuse a shared-K0 run whose results root is not a shared-K0 tree."""
+    if SHARED_K0_TAG not in str(root):
+        raise ValueError(f"shared-K0 runs must write to a results root whose path contains "
+                         f"{SHARED_K0_TAG!r}, got {root!r}")
+
 
 def _table_path(kind):
     if kind not in KINDS:
