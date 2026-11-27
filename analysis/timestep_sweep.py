@@ -98,7 +98,7 @@ def global_constrained_nodes(boundary):
     )
 
 
-LOCAL_CONSTRAINED_NODES = np.array([0, 1, 2, 3])
+LOCAL_CONSTRAINED_NODES = np.array([0, 1])
 
 
 # ---------------------------------------------------------------------------
