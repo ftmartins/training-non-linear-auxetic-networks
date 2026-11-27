@@ -143,7 +143,7 @@ def sweep_auxetic(network, task_config, boundary, stiffness_traj, positions_traj
                   n_thresh_steps=50, eps_min=1e-8, n_traj_steps=100, k_eigs=4,
                   n_hessian_traj_steps=20,
                   force_type='quadratic', n_strain_steps=100, tol=1e-10,
-                  gradient_method='newton', verbose=True):
+                  gradient_method='newton', hvp_epsilon=1e-4, verbose=True):
     """
     Run the full timestep-sweep analysis for one auxetic training result.
 
@@ -184,6 +184,11 @@ def sweep_auxetic(network, task_config, boundary, stiffness_traj, positions_traj
                                      elastic Hessian is dense-solved via
                                      np.linalg.eigh regardless of truncation, so
                                      truncating it saves no compute, only storage.
+    hvp_epsilon : float             forward-difference step of the cost-Hessian
+                                     HVP (cost_utils.compute_cost_hessian). The
+                                     1e-4 default equals the stiffness floor
+                                     k_min, which corrupts directions loaded on
+                                     floor edges; post_training_sweep passes 1e-7.
 
     Returns
     -------
@@ -292,7 +297,7 @@ def sweep_auxetic(network, task_config, boundary, stiffness_traj, positions_traj
             if verbose:
                 print(f"  [auxetic sweep] cost Hessian ({tag}, subtask {s}) ...", flush=True)
             vals, vecs = compute_cost_hessian(
-                net, cs, tp, boundary, k_eigs=k_eigs,
+                net, cs, tp, boundary, k_eigs=k_eigs, hvp_epsilon=hvp_epsilon,
                 force_type=force_type, n_strain_steps=n_strain_steps, verbose=verbose)
             sub_vals.append(vals)
             sub_vecs.append(vecs)

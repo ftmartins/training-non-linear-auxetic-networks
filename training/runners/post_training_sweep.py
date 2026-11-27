@@ -38,7 +38,7 @@ from analysis.timestep_sweep import (
 
 def _run_auxetic(task_type, task, realization, results_dir, n_thresh_steps,
                  eps_min, n_traj_steps, k_eigs, force_type, network_type, gradient_method,
-                 n_hessian_traj_steps):
+                 n_hessian_traj_steps, hvp_epsilon):
     from base.elastic_network import ElasticNetwork
     from training.src.checkpoint_manager import (
         get_training_result_path, _nt_filename, results_dir_for_gradient_method,
@@ -89,7 +89,7 @@ def _run_auxetic(task_type, task, realization, results_dir, n_thresh_steps,
         n_thresh_steps=n_thresh_steps, eps_min=eps_min, n_traj_steps=n_traj_steps,
         n_hessian_traj_steps=n_hessian_traj_steps,
         k_eigs=k_eigs, force_type=force_type, n_strain_steps=n_strain_steps, tol=FORCE_TOL,
-        gradient_method=gradient_method,
+        gradient_method=gradient_method, hvp_epsilon=hvp_epsilon,
     )
     return result_path, results
 
@@ -228,6 +228,11 @@ def main():
                              'trained with LAMMPS (per training_meta.json), JAX-FIRE otherwise. '
                              '"lammps": force FD-LAMMPS. FD-LAMMPS is stationary-consistent with a '
                              'LAMMPS-trained K* but does not finish within wall limits on these networks.')
+    parser.add_argument('--aux-hvp-epsilon', type=float, default=1e-7,
+                        help='auxetic only; forward-difference step of the cost-Hessian HVP. '
+                             'Sweeps made before 2026-11-27 used 1e-4, which equals the stiffness '
+                             'floor k_min and corrupts directions loaded on floor edges '
+                             '(see analysis/notebooks/figures/nov24_scripts/aux_hessian_small_step.py).')
     parser.add_argument('--force-type', type=str, default='quadratic', help='auxetic only')
     parser.add_argument('--network-type', choices=['jammed', 'lattice'], default=None,
                         help="auxetic only; 'jammed' or 'lattice' (default: from config). "
@@ -247,7 +252,7 @@ def main():
                 args.task_type, args.task, args.realization, args.results_dir,
                 args.n_thresh_steps, args.eps_min, args.n_traj_steps, args.k_eigs,
                 args.force_type, args.network_type, args.gradient_method,
-                args.n_hessian_traj_steps,
+                args.n_hessian_traj_steps, args.aux_hvp_epsilon,
             )
     else:
         result_path, results = _run_allosteric(
@@ -282,6 +287,7 @@ def main():
     }
     if args.task_type in ('targeted', 'ensemble'):
         meta['network_type'] = args.network_type
+        meta['cost_hessian_hvp_epsilon'] = args.aux_hvp_epsilon
     else:
         meta['cost_hessian_solver'] = args.cost_hessian_solver
     with open(result_path / meta_filename, 'w') as fh:
